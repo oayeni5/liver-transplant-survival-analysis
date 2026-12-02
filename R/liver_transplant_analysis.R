@@ -294,6 +294,91 @@ tbl1
 km_adults <- analysis_data_labeled %>%
   filter(ped == "Adult")
 
+# Use the counts from each step of the analysis.
+labels <- c(
+  paste("Starting records\nn =", nrow(liver_data)),
+  paste("Records with a transplant date\nn =", nrow(liver_tx)),
+  paste("First transplant per patient\nn =", nrow(first_lt)),
+  paste("No previous transplant\nn =", nrow(primary_lt)),
+  paste("Within the study period\nn =", nrow(study_period)),
+  paste("Adult Kaplan-Meier cohort\nn =", nrow(km_adults)),
+  paste("Starting cohort for Cox models\nn =", nrow(analysis_data))
+)
+
+# Set the position of each box.
+x <- c(5, 5, 5, 5, 5, 2.6, 7.4)
+y <- c(7, 5.9, 4.8, 3.7, 2.6, 1, 1)
+half_width <- c(rep(2.8, 5), 2.2, 2.2)
+
+png("outputs/r_cohort_flow.png", width = 1100, height = 800, res = 130)
+par(mar = c(1, 1, 4, 1))
+plot.new()
+plot.window(xlim = c(0, 10), ylim = c(0.4, 7.5))
+title(main = "R Analysis Cohort", sub = "Synthetic liver transplant data")
+
+# Draw the arrows and the split.
+arrows(5, y[1:4] - 0.37, 5, y[2:5] + 0.37, length = 0.08)
+segments(5, 2.23, 5, 1.75)
+segments(2.6, 1.75, 7.4, 1.75)
+arrows(x[6:7], 1.75, x[6:7], 1.37, length = 0.08)
+
+# Draw the boxes and add the labels.
+rect(x - half_width, y - 0.37, x + half_width, y + 0.37,
+     col = "#EAF4F7", border = "#176B87")
+text(x, y, labels)
+
+dev.off()
+
+# Count diagnosis groups in the adult cohort.
+diagnosis_counts <- table(km_adults$DISEASE_GROUP, useNA = "ifany")
+print(diagnosis_counts)
+
+# Save the diagnosis group chart.
+png("outputs/r_diagnosis_groups.png", width = 1100, height = 650, res = 130)
+par(mar = c(6, 5, 4, 2))
+
+bar_positions <- barplot(
+  diagnosis_counts,
+  col = "#176B87",
+  border = NA,
+  ylim = c(0, max(diagnosis_counts) * 1.2),
+  main = "Diagnosis Groups in the Adult Cohort",
+  xlab = "Diagnosis group",
+  ylab = "Number of patients"
+)
+
+text(bar_positions, as.numeric(diagnosis_counts), diagnosis_counts, pos = 3)
+mtext("Synthetic liver transplant data", side = 1, line = 4.5)
+
+dev.off()
+
+# Compare observed follow-up in the two adult groups.
+followup_plot <- ggplot2::ggplot(
+  km_adults,
+  ggplot2::aes(x = Autoimmune, y = followup_years)
+) +
+  ggplot2::geom_boxplot(
+    width = 0.45,
+    fill = "#D7EDF2",
+    color = "#176B87"
+  ) +
+  ggplot2::labs(
+    title = "Observed Follow-up by Autoimmune Status",
+    subtitle = "Synthetic adult liver transplant cohort",
+    x = NULL,
+    y = "Observed follow-up (years)"
+  ) +
+  ggplot2::theme_minimal(base_size = 14)
+
+# Save the plot for the README.
+ggplot2::ggsave(
+  "outputs/r_followup_by_group.png",
+  plot = followup_plot,
+  width = 8,
+  height = 4.5,
+  dpi = 150,
+  bg = "white"
+)
 
 # Fit Kaplan-Meier model
 km_fit_adults <- survfit(

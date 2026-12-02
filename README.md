@@ -57,21 +57,78 @@ No real patient-level or restricted clinical data are included in this repositor
 - Log-rank test
 - Cox proportional hazards regression
 
-## Example Output From R
+## R Analysis Figures
 
-The Kaplan–Meier analysis below demonstrates the cumulative probability of late graft loss among adult patients in the synthetic dataset, stratified by autoimmune status.
+### Kaplan–Meier estimate of late graft loss
 
-![Kaplan-Meier Survival Curve](outputs/kaplan_meier_curve.png)
+The original R graph shows the estimated probability of late graft loss over
+time in the synthetic adult cohort. It includes confidence intervals and the
+number of patients still at risk at each time point.
 
-> **Note:** This visualization is based entirely on synthetic data created for portfolio demonstration purposes and does not represent actual patient outcomes.
+![Kaplan–Meier graph with confidence intervals and a numbers-at-risk table](outputs/kaplan_meier_curve.png)
+
+### Cohort selection
+
+The R workflow started with 250 synthetic records. After the cohort rules
+were applied, 226 patients formed the starting cohort for the Cox models.
+The Kaplan–Meier analysis used the 201 adults in that cohort.
+
+![Flow diagram showing cohort selection for the R analyses](outputs/r_cohort_flow.png)
+
+### Diagnosis groups in the adult cohort
+
+AIH stands for autoimmune hepatitis, PBC for primary biliary cholangitis,
+and PSC for primary sclerosing cholangitis.
+
+![Patient counts by diagnosis group in the adult cohort](outputs/r_diagnosis_groups.png)
+
+### Observed follow-up by autoimmune status
+
+Each box shows the middle half of the observed follow-up times. The line
+inside the box marks the median.
+
+![Box plots comparing observed follow-up by autoimmune status](outputs/r_followup_by_group.png)
+## SAS Analysis Figures
+
+### Kaplan–Meier estimate of late graft loss
+
+I used `PROC LIFETEST` to compare late graft loss over time in 108 autoimmune
+and 93 non-autoimmune adults. The figure includes the numbers at risk and
+the log-rank test result.
+
+![SAS Kaplan–Meier failure curves with numbers at risk](outputs/sas_kaplan_meier.png)
+
+### Unadjusted and adjusted hazard ratios
+
+I used `PROC PHREG` to fit both Cox models. The unadjusted hazard ratio for
+autoimmune versus non-autoimmune patients was 1.010. After adjustment for
+age and body mass index, it was 1.067. Both 95% confidence intervals included 1.
+
+![SAS hazard ratios and 95% confidence intervals for both Cox models](outputs/sas_hazard_ratio_plot.png)
+
+### Graft loss events and censored follow-up
+
+There were 21 recorded late graft loss events in the autoimmune group and
+17 in the non-autoimmune group. The remaining patients were censored, meaning
+their observed follow-up ended without a recorded graft loss.
+
+![SAS bar chart of late graft loss and censored follow-up by autoimmune status](outputs/sas_graft_loss_counts.png)
+
+### Age and body mass index by autoimmune status
+
+The two panels show the distribution of age and body mass index (BMI)
+in each group. The line inside each box shows the median.
+
+![SAS box plots of age and BMI by autoimmune status](outputs/sas_patient_characteristics.png)
 
 ## Programming & Packages
 
-- R
-- `dplyr`
-- `survival`
-- `survminer`
-- `gtsummary`
+- **R:** `dplyr` for data preparation, `survival` and `survminer` for survival
+  analysis, `gtsummary` for regression tables, and `ggplot2` and base R graphics
+  for figures.
+- **SAS:** `PROC LIFETEST` for Kaplan–Meier analysis, `PROC PHREG` for Cox models,
+  and `PROC SGPLOT` and `PROC SGPANEL` for figures. I used the Output Delivery
+  System (ODS) to save model results and export the PDF and PNG files.
 
 ## Skills Demonstrated
 
@@ -115,11 +172,22 @@ The log-rank p-value was 0.9755. I refit both SAS Cox models in a separate R scr
 ### How to Run the SAS Analysis
 
 1. In SAS Studio, create a `transplant_sas` folder under **Files (Home)**.
-2. Upload `data/synthetic_liver_transplant_data.csv` to that folder.
-3. Open and run `SAS/liver_transplant_analysis.sas` in SAS Studio.
-4. Open `synthetic_transplant_results.pdf` in the `transplant_sas` folder.
+2. Upload `data/synthetic_liver_transplant_data.csv` and
+   `SAS/liver_transplant_analysis.sas` to that folder.
+3. Open `liver_transplant_analysis.sas` in SAS Studio and run the whole program.
+4. Refresh the `transplant_sas` folder. It should contain the PDF report
+   and four PNG figures.
 
-If you use a different folder, update `project_dir` at the top of the SAS program.
+| Output | Filename |
+|---|---|
+| SAS report | `synthetic_transplant_results.pdf` |
+| Kaplan–Meier graph | `sas_kaplan_meier.png` |
+| Hazard ratio plot | `sas_hazard_ratio_plot.png` |
+| Graft loss and censoring chart | `sas_graft_loss_counts.png` |
+| Age and BMI box plots | `sas_patient_characteristics.png` |
+
+If you use a different folder, update `project_dir` at the top of the SAS
+program. SAS reads the CSV and saves all five outputs in that folder.
 
 ## Project Notes
 

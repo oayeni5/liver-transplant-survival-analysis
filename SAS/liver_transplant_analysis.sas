@@ -78,6 +78,10 @@ ods pdf file="&project_dir./synthetic_transplant_results.pdf"
     style=journal;
 title "Synthetic Liver Transplant Analysis";
 
+/* Save the Kaplan-Meier graph as a PNG. */
+ods listing gpath="&project_dir.";
+ods graphics on / reset=index width=760px height=520px
+    imagename="sas_kaplan_meier" outputfmt=png;
 proc lifetest data=work.transplant_adults
               plots=survival(failure atrisk=0 1 3 5 10 test);
     time followup_years * late_graft_loss(0);
@@ -85,8 +89,10 @@ proc lifetest data=work.transplant_adults
     format autoimmune autogrp.;
     label followup_years = 'Years since transplant';
 run;
+ods listing close;
 
 /* Estimate the unadjusted hazard ratio. */
+ods output ParameterEstimates=work.cox_unadjusted;
 proc phreg data=work.transplant_adults;
     class autoimmune(ref='Non-autoimmune') / param=ref;
     model followup_years * late_graft_loss(0) = autoimmune
@@ -95,6 +101,7 @@ proc phreg data=work.transplant_adults;
 run;
 
 /* Adjust the hazard ratio for age and BMI. */
+ods output ParameterEstimates=work.cox_adjusted;
 proc phreg data=work.transplant_adults;
     class autoimmune(ref='Non-autoimmune') / param=ref;
     model followup_years * late_graft_loss(0) = autoimmune age bmi
@@ -104,3 +111,108 @@ run;
 ods pdf close;
 title;
 
+/* Keep the autoimmune result from each model. */
+data work.cox_plot;
+    length model $30;
+    set work.cox_unadjusted(in=unadjusted) work.cox_adjusted;
+    where upcase(Parameter) = "AUTOIMMUNE";
+
+    if unadjusted then model = "Unadjusted";
+    else model = "Adjusted";
+
+    keep model HazardRatio HRLowerCL HRUpperCL;
+run;
+
+proc print data=work.cox_plot noobs;
+    format HazardRatio HRLowerCL HRUpperCL 6.3;
+run;
+
+/* Plot the hazard ratios and confidence intervals. */
+ods listing gpath="&project_dir.";
+ods graphics on / reset=index width=760px height=330px
+    imagename="sas_hazard_ratio_plot" outputfmt=png;
+
+title "Late Graft Loss by Autoimmune Status";
+footnote "Autoimmune versus non-autoimmune | Synthetic data";
+footnote2 "Adjusted model includes age and body mass index (BMI).";
+
+proc sgplot data=work.cox_plot;
+    scatter x=HazardRatio y=model /
+        xerrorlower=HRLowerCL
+        xerrorupper=HRUpperCL
+        markerattrs=(symbol=circlefilled color=CX176B87 size=10)
+        errorbarattrs=(color=CX176B87 thickness=2);
+
+    refline 1 / axis=x lineattrs=(color=gray pattern=shortdash);
+
+    xaxis label="Hazard ratio (95% confidence interval)";
+    yaxis discreteorder=data reverse display=(nolabel)
+       	offsetmin=0.20 offsetmax=0.20;
+run;
+ods listing close;
+
+title;
+footnote;
+
+/* Label the two follow-up outcomes. */
+proc format;
+    value graftstatus
+        0 = "Censored"
+        1 = "Late graft loss";
+run;
+
+/* Count patients by autoimmune group and follow-up outcome. */
+ods listing gpath="&project_dir.";
+ods graphics on / reset=index width=760px height=400px
+    imagename="sas_graft_loss_counts" outputfmt=png;
+
+title "Late Graft Loss and Censored Follow-up";
+footnote "Synthetic adult cohort";
+
+proc sgplot data=work.transplant_adults;
+    format autoimmune autogrp. late_graft_loss graftstatus.;
+    vbar autoimmune / group=late_graft_loss groupdisplay=cluster datalabel;
+    xaxis label="Autoimmune status";
+    yaxis label="Number of patients" grid;
+    keylegend / title="Follow-up outcome";
+run;
+
+ods listing close;
+title;
+footnote;
+
+/* Put age and BMI into one column for the two panels. */
+data work.patient_characteristics;
+    set work.transplant_adults;
+    length measure $20;
+
+    measure = "Age (years)";
+    value = age;
+    output;
+
+    measure = "BMI (kg/m2)";
+    value = bmi;
+    output;
+
+    keep autoimmune measure value;
+run;
+
+/* Save the two box plots as one image. */
+ods listing gpath="&project_dir.";
+ods graphics on / reset=index width=760px height=550px
+    imagename="sas_patient_characteristics" outputfmt=png;
+
+title "Age and BMI by Autoimmune Status";
+footnote "Synthetic adult cohort";
+
+proc sgpanel data=work.patient_characteristics;
+    format autoimmune autogrp.;
+    panelby measure / columns=1 uniscale=column novarname;
+    vbox value / category=autoimmune fillattrs=(color=CX176B87);
+    colaxis label="Autoimmune status";
+    rowaxis display=(nolabel) grid;
+run;
+
+ods listing close;
+title;
+footnote;
